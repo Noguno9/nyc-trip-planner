@@ -301,7 +301,65 @@ function updateFunnyFace23(v){
  day.funnyFace23V1=true;
  return v;
 }
-updateDec22Final(initial);updateDec22Final(days);updateFunnyFace23(initial);updateFunnyFace23(days);
+function updateMarketShops(v){
+ const tue=v.find(d=>d.title.startsWith('12/22')),wed=v.find(d=>d.title.startsWith('12/23'));
+ const market=x=>/Union Square Holiday Market/i.test(x.n), irving=x=>/Irving Green/i.test(x.n), rosemary=x=>/Rosemary Home/i.test(x.n);
+ const moving=x=>/Union Square.*이동|East Village로 이동/.test(x.n);
+ const old=tue?.stops||[];
+ const moved=[old.find(market),old.find(irving),old.find(rosemary)];
+ if(tue&&!tue.marketShopsV2){
+   tue.stops=tue.stops.filter(x=>!market(x)&&!irving(x)&&!rosemary(x)&&!moving(x));
+   const r=tue.stops.find(x=>/Rockefeller.*이동/.test(x.n));
+   if(r){r.span=30;r.mode='지하철';r.note='West Village에서 바로 이동';}
+   tue.marketShopsV2=true;tue.marketShopsV1=true;
+ }
+ if(wed&&!wed.marketShopsV2){
+   const prev=wed.stops.slice();
+   const m=prev.find(market)||moved[0]||S('Union Square Holiday Market','Union Square Park',40.7359,-73.9911,40,20);
+   const i=prev.find(irving)||moved[1]||S('Irving Green','321 E 9th St, New York, NY',40.7293,-73.9866,10,15,'','18:30 마감으로 알려짐 · 당일 확인');
+   const r=prev.find(rosemary)||moved[2]||S('Rosemary Home','315 E 9th St, New York, NY',40.7294,-73.9868,15,1,'','19:00 마감 · 당일 확인');
+   for(const [x,span] of [[m,55],[i,15],[r,40]]){x.span=span;x.cat='sight';delete x.lockAt;}
+   m.note='마켓 구경 후 East Village 이동 포함';
+   r.note='소품샵 구경 후 Wall Street 이동 포함';
+   wed.stops=prev.filter(x=>!market(x)&&!irving(x)&&!rosemary(x)&&!moving(x));
+   let j=wed.stops.findIndex(x=>/Wall Street/i.test(x.n));
+   if(j<0)j=wed.stops.findIndex(x=>/DUMBO 야경/i.test(x.n));
+   if(j<0)j=wed.stops.length;
+   wed.stops.splice(j,0,m,i,r);
+   const b=wed.stops.find(x=>/^Benjamin Prime/.test(x.n));if(b&&!Number.isFinite(b.lockAt))b.lockAt=720;
+   wed.marketShopsV2=true;wed.marketShopsV1=true;
+ }
+ return v;
+}
+function updateColumbusSwitch(v){
+ const tue=v.find(d=>d.title.startsWith('12/22')),wed=v.find(d=>d.title.startsWith('12/23'));
+ const isCol=x=>/Columbus Circle Holiday Market/i.test(x.n);
+ const source=wed?.stops.find(isCol);
+ const make=(n,a,lat,lng,span,cat,note='',mode='예상')=>({...S(n,a,lat,lng,span,0,'',note),span,cat,mode});
+ if(tue&&!tue.columbusSwitchV1){
+   const old=tue.stops.find(isCol)||source||make('Columbus Circle Holiday Market','Columbus Circle',40.768,-73.982,45,'sight');
+   tue.stops=tue.stops.filter(x=>!isCol(x)&&!/Columbus Circle.*이동/.test(x.n));
+   const ri=tue.stops.findIndex(x=>/Rockefeller Christmas Tree/i.test(x.n));
+   if(ri>=0){
+     let i=ri;const previous=tue.stops[i-1];
+     if(previous&&/Rockefeller.*이동/.test(previous.n)){tue.stops.splice(--i,1);}
+     const market={...old,span:45,cat:'sight',note:'19:00 마감 예정 · 당일 확인'};delete market.lockAt;
+     tue.stops.splice(i,0,make('Columbus Circle로 이동','Columbus Circle',40.768,-73.982,30,'travel','대중교통','지하철'),market,make('Rockefeller Center로 이동','45 Rockefeller Plaza',40.7587,-73.9787,15,'travel','대중교통','지하철'));
+     const rock=tue.stops.find(x=>/Rockefeller Christmas Tree/i.test(x.n));if(rock)rock.span=45;
+     const stay=tue.stops.findIndex(x=>/숙소 \/ 남은 베이글/.test(x.n));if(stay>=0)tue.stops.splice(stay,0,make('숙소로 이동','338 Bowery',40.7264,-73.9916,40,'travel','대중교통','지하철'));
+   }
+   tue.columbusSwitchV1=true;
+ }
+ if(wed&&!wed.columbusSwitchV1){
+   wed.stops=wed.stops.filter(x=>!isCol(x)&&!/Columbus Circle.*이동|Union Square로 이동/.test(x.n));
+   const u=wed.stops.findIndex(x=>/Union Square Holiday Market/i.test(x.n));
+   if(u>=0){wed.stops[u].span=60;wed.stops.splice(u,0,make('Union Square로 이동','Union Square Park',40.7359,-73.9911,30,'travel','대중교통','지하철'));}
+   for(const [pattern,span] of [[/Irving Green/i,15],[/Rosemary Home/i,45],[/Wall Street/i,60],[/Fishs Eddy Brooklyn/i,40],[/DUMBO 야경/i,65],[/Funny Face Bakery/i,25]]){const x=wed.stops.find(s=>pattern.test(s.n));if(x)x.span=span;}
+   wed.columbusSwitchV1=true;
+ }
+ return v;
+}
+updateDec22Final(initial);updateDec22Final(days);updateFunnyFace23(initial);updateFunnyFace23(days);updateMarketShops(initial);updateMarketShops(days);updateColumbusSwitch(initial);updateColumbusSwitch(days);
 
 
 let idx=0,drag=null,map,layer,routeLayer,revision=0;const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const mins=s=>{let [h,m]=s.split(':').map(Number);return h*60+m},fmt=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0')+(m>=1440?' +1일':'');const save=()=>{try{localStorage.setItem('nycChristmas26',JSON.stringify(days));$('saved').textContent='브라우저에 자동 저장됨'}catch{$('saved').textContent='자동 저장 불가 · JSON 백업 사용'}};function lockedTime(s){return Number.isFinite(s.lockAt)?s.lockAt:null}
@@ -314,7 +372,7 @@ function render(){revision++;$('tabs').innerHTML=days.map((d,i)=>`<button class=
 function switchDay(i){idx=i;render()}function edit(i,k,v){let s=days[idx].stops[i];s[k]=['m','d'].includes(k)?Math.max(0,Math.min(1440,Number(v)||0)):['lat','lng'].includes(k)?(v===''?null:Number(v)):v;save();render()}function move(i,d){let a=days[idx].stops,j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];save();render()}function removeStop(i){if(confirm('이 장소를 삭제할까요?')){days[idx].stops.splice(i,1);save();render()}}function pts(){return days[idx].stops.map((s,i)=>({...s,i})).filter(s=>Number.isFinite(s.lat)&&Number.isFinite(s.lng))}function fit(){let p=pts();if(map&&p.length)map.fitBounds(p.map(s=>[s.lat,s.lng]),{padding:[35,35],maxZoom:15})}function draw(){let p=pts();$('links').innerHTML=days[idx].stops.slice(1).map((s,i)=>{let a=days[idx].stops[i];if(!a.a||!s.a)return '';return `<div><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(a.a+' New York')}&destination=${encodeURIComponent(s.a+' New York')}&travelmode=transit">${i+1} → ${i+2} 대중교통 길찾기</a></div>`}).join('');if(!map){$('mapmsg').textContent='온라인 지도 로딩 실패. 아래 구간별 지도 링크는 이용할 수 있습니다.';return}layer.clearLayers();routeLayer.clearLayers();let c=calc();p.forEach(s=>{let icon=L.divIcon({className:'marker',html:`<span style="display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:${categories[category(s)][1]}">${s.i+1}</span>`,iconSize:[26,26]});L.marker([s.lat,s.lng],{icon}).bindPopup(`<b>${esc(s.n)}</b><br>${fmt(c[s.i].a)}–${fmt(c[s.i].t)}<br>${esc(s.a)}`).addTo(layer)});if(p.length>1)L.polyline(p.map(s=>[s.lat,s.lng]),{color:'#527b65',weight:3,dashArray:'7 7'}).addTo(layer);fit();mapStatus('직선 개략 동선 · 위치는 일부 근사치. 도보 경로 버튼으로 실제 도로 기반 경로를 요청할 수 있습니다.')}
 async function locate(i){let s=days[idx].stops[i],day=idx;try{let r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(s.a+', New York, USA'));let j=await r.json();if(!j.length)throw Error();s.lat=+j[0].lat;s.lng=+j[0].lon;save();if(day===idx)render()}catch{alert('주소 검색 실패. 구글 지도에서 좌표를 확인하여 직접 입력해 주세요.')}}
 $('route').onclick=async()=>{if(!map)return;let p=pts(),rev=revision;if(p.length<2)return;let segments=p.slice(1).map((s,i)=>[p[i],s]).filter(([a,b])=>a.i+1===b.i&&b.mode==='도보');if(!segments.length){$('mapmsg').textContent='이동수단을 도보로 선택한 구간만 실제 도보 경로를 요청합니다. 다른 구간은 직선으로 표시합니다.';return}$('mapmsg').textContent='도보 경로 요청 중…';let ok=0;for(let [a,b] of segments){try{let r=await fetch(`https://routing.openstreetmap.de/routed-foot/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=geojson`),j=await r.json();if(rev!==revision)return;let q=j.routes[0];L.geoJSON(q.geometry,{style:{color:'#bd563d',weight:4}}).addTo(routeLayer);ok++;}catch{}}if(rev===revision)$('mapmsg').textContent=`도보 경로 ${ok}/${segments.length}개 표시. 이동시간은 자동 덮어쓰지 않으며, 실패 구간은 직선으로 유지됩니다.`};
-$('start').onchange=e=>{if(e.target.value){days[idx].start=e.target.value;save();render()}};$('add').onclick=()=>{days[idx].stops.push({...S('새 장소','',null,null,30,15),span:30});save();render()};$('fit').onclick=fit;$('export').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(days,null,2)],{type:'application/json'}));a.download='NYC-trip-backup.json';a.click();URL.revokeObjectURL(a.href)};$('import').onclick=()=>$('file').click();$('file').onchange=async e=>{try{let v=JSON.parse(await e.target.files[0].text());if(!Array.isArray(v)||!v.length||!v.every(d=>typeof d.title==='string'&&/^\d\d:\d\d$/.test(d.start)&&Array.isArray(d.stops)&&d.stops.every(s=>typeof s.n==='string'&&typeof s.a==='string'&&Number.isFinite(+s.d)&&Number.isFinite(+s.m))))throw Error();days=updateFunnyFace23(updateDec22Final(updateDec22(nyDays(upgrade(v)))));if(!days.length)throw Error();idx=0;save();render()}catch{alert('올바른 여행 백업 JSON이 아닙니다.')}e.target.value=''};$('reset').onclick=()=>{if(confirm('편집한 일정을 초기화할까요?')){days=updateFunnyFace23(JSON.parse(JSON.stringify(initial)));idx=0;save();render()}};let tile=null,baseChoice='osm',tileErrors=0,tileEpoch=0,baseNotice='';
+$('start').onchange=e=>{if(e.target.value){days[idx].start=e.target.value;save();render()}};$('add').onclick=()=>{days[idx].stops.push({...S('새 장소','',null,null,30,15),span:30});save();render()};$('fit').onclick=fit;$('export').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(days,null,2)],{type:'application/json'}));a.download='NYC-trip-backup.json';a.click();URL.revokeObjectURL(a.href)};$('import').onclick=()=>$('file').click();$('file').onchange=async e=>{try{let v=JSON.parse(await e.target.files[0].text());if(!Array.isArray(v)||!v.length||!v.every(d=>typeof d.title==='string'&&/^\d\d:\d\d$/.test(d.start)&&Array.isArray(d.stops)&&d.stops.every(s=>typeof s.n==='string'&&typeof s.a==='string'&&Number.isFinite(+s.d)&&Number.isFinite(+s.m))))throw Error();days=updateColumbusSwitch(updateMarketShops(updateFunnyFace23(updateDec22Final(updateDec22(nyDays(upgrade(v)))))));if(!days.length)throw Error();idx=0;save();render()}catch{alert('올바른 여행 백업 JSON이 아닙니다.')}e.target.value=''};$('reset').onclick=()=>{if(confirm('편집한 일정을 초기화할까요?')){days=updateFunnyFace23(JSON.parse(JSON.stringify(initial)));idx=0;save();render()}};let tile=null,baseChoice='osm',tileErrors=0,tileEpoch=0,baseNotice='';
 function mapStatus(t){$('mapmsg').textContent=t+(baseNotice?' / '+baseNotice:'')}
 function setupBase(which){if(!map)return;let epoch=++tileEpoch;baseChoice=which;$('basemap').value=which;if(tile){map.removeLayer(tile);tile=null}tileErrors=0;if(which==='schematic'){baseNotice='오프라인 개략 지도: 해안선·지역 위치만 근사 표시, 실제 도로 아님';mapStatus('번호 순서에 따른 직선 동선');return}baseNotice='';let url=which==='osm'?'https://tile.openstreetmap.org/{z}/{x}/{y}.png':'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png';tile=L.tileLayer(url,{attribution:which==='osm'?'© OpenStreetMap contributors':'© OpenStreetMap contributors © CARTO',maxZoom:19});tile.on('tileerror',()=>{if(epoch!==tileEpoch)return;if(++tileErrors>=3){setupBase(which==='osm'?'carto':'schematic')}});tile.addTo(map);tile.bringToFront();}
 if(window.L){map=L.map('map').setView([40.74,-73.99],12);map.getContainer().style.background='#b9dce8';map.createPane('schematic');map.getPane('schematic').style.zIndex=190;const land=[[[40.700,-74.018],[40.710,-74.017],[40.735,-74.011],[40.756,-74.004],[40.785,-73.987],[40.810,-73.967],[40.835,-73.950],[40.850,-73.930],[40.838,-73.922],[40.812,-73.935],[40.790,-73.941],[40.770,-73.950],[40.748,-73.969],[40.730,-73.973],[40.716,-73.977],[40.704,-73.997]],[[40.690,-74.001],[40.704,-73.989],[40.717,-73.961],[40.735,-73.958],[40.755,-73.951],[40.780,-73.925],[40.790,-73.879],[40.800,-73.820],[40.784,-73.760],[40.680,-73.740],[40.650,-73.980]],[[40.660,-74.120],[40.720,-74.055],[40.760,-74.033],[40.800,-74.010],[40.850,-73.970],[40.870,-74.100]]];land.forEach(p=>L.polygon(p,{pane:'schematic',color:'#a6b7a2',weight:1,fillColor:'#f6f1df',fillOpacity:1,interactive:false}).addTo(map));L.polygon([[40.764,-73.981],[40.768,-73.973],[40.800,-73.949],[40.796,-73.958]],{pane:'schematic',color:'#91aa83',fillColor:'#c0d9aa',fillOpacity:1,interactive:false}).addTo(map);for(let [n,lat,lng] of [['MANHATTAN',40.776,-73.971],['QUEENS',40.765,-73.868],['BROOKLYN',40.684,-73.959],['NEW JERSEY',40.745,-74.055],['Central Park',40.784,-73.964]]){L.marker([lat,lng],{pane:'schematic',interactive:false,icon:L.divIcon({className:'offline-label',html:n,iconSize:[105,20],iconAnchor:[52,10]})}).addTo(map)}setupBase('osm');$('basemap').onchange=e=>setupBase(e.target.value);layer=L.layerGroup().addTo(map);routeLayer=L.layerGroup().addTo(map);requestAnimationFrame(()=>{map.invalidateSize();fit()});window.addEventListener('resize',()=>map.invalidateSize())}days=JSON.parse(JSON.stringify(days));render();save();
